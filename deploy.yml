@@ -1,0 +1,57 @@
+---
+- name: Deploy the F26 DevOps application
+  hosts: all
+  become: true
+
+  vars:
+    app_name: f26-devops-final
+    app_repo: https://github.com/TheMrAlvarez/F26-devops-final.git
+    app_path: /opt/F26-devops-final
+
+  tasks:
+    - name: Install Docker and Git
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - git
+        state: present
+        update_cache: true
+
+    - name: Start and enable Docker
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Clone the Git repository
+      ansible.builtin.git:
+        repo: "{{ app_repo }}"
+        dest: "{{ app_path }}"
+        version: main
+        update: true
+
+    - name: Build the Docker image
+      ansible.builtin.command:
+        cmd: "docker build -t {{ app_name }} {{ app_path }}"
+      changed_when: true
+
+    - name: Remove an existing application container
+      ansible.builtin.shell: |
+        docker rm -f {{ app_name }} >/dev/null 2>&1 || true
+      changed_when: false
+
+    - name: Run the application container
+      ansible.builtin.command:
+        cmd: "docker run -d --name {{ app_name }} --restart unless-stopped -p 3000:3000 {{ app_name }}"
+      changed_when: true
+
+    - name: Verify the application responds
+      ansible.builtin.uri:
+        url: http://127.0.0.1:3000/
+        status_code: 200
+        return_content: false
+      register: app_status
+      retries: 10
+      delay: 2
+      until: app_status.status == 200
+      
