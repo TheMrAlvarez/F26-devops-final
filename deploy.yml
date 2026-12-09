@@ -27,7 +27,7 @@
       ansible.builtin.git:
         repo: "{{ app_repo }}"
         dest: "{{ app_path }}"
-        version: main
+        version: master
         update: true
 
     - name: Build the Docker image
